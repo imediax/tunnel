@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.imediax.tunnel",
+      "sha256_cert_fingerprints": [
+        "3F:6C:EB:4C:43:5C:5C:72:CD:E4:FC:DF:D3:48:D5:A0:1E:62:41:B9:10:2E:47:45:56:23:3A:03:28:7A:B5:25"
+      ]
+    }
+  }
+]

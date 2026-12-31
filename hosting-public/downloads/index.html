@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <title>Tunnel — Zero-Account, RAM-Only E2EE Chat &amp; Android APK (v1.5.0)</title>
+  <link rel="stylesheet" href="/downloads/downloads.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand-link" href="/downloads/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5V12a8 8 0 0 1 16 0v7.5"></path>
+            <path d="M8 19.5V12.2a4 4 0 0 1 8 0v7.3"></path>
+            <path d="M3 19.5h18"></path>
+            <circle cx="12" cy="12.5" r="1.5" fill="currentColor" stroke="none"></circle>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span>Tunnel</span>
+          <span class="brand-sub">v1.5.0 · Build 7</span>
+        </span>
+      </a>
+      <nav class="site-nav" aria-label="Page sections">
+        <a class="nav-link" href="#how-it-works">How It Works</a>
+        <a class="nav-link" href="#features">Features</a>
+        <a class="nav-link" href="#security">Privacy</a>
+        <a class="nav-link" href="#install">Verify &amp; Install</a>
+        <a class="nav-cta" href="/">Open Web App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <!-- Hero -->
+    <section class="hero-card" aria-labelledby="hero-title">
+      <div class="badge"><span class="dot" aria-hidden="true"></span>Tunnel for Android · Release v1.5.0 (Build 7)</div>
+      <h1 id="hero-title">Zero-Account, RAM-Only Encrypted Messaging</h1>
+      <p class="hero-lead">
+        Tunnel is an ephemeral 1:1 end-to-end encrypted chat app for Android and modern browsers.
+        No phone numbers, no accounts, no message history, and no disk storage: pair once via a
+        single-use link, QR code, or 10-character code, send encrypted messages and EXIF-stripped
+        photos strictly in RAM with a forward-secret ratchet, and burn every trace on delivery or exit.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="/downloads/tunnel-v1.5.0.apk" download="tunnel-v1.5.0.apk">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Download tunnel-v1.5.0.apk (2.6 MB)</span>
+        </a>
+        <a class="btn btn-secondary" href="/">Open Web App</a>
+      </div>
+      <div class="spec-pills" aria-label="Key technical specifications">
+        <span class="spec-pill">Android 8.0+ (API 26+)</span>
+        <span class="spec-pill">com.imediax.tunnel</span>
+        <span class="spec-pill">ECDH P-256 + AES-256-GCM</span>
+        <span class="spec-pill">RAM-Only E2EE Photos (512 KB)</span>
+        <span class="spec-pill">FLAG_SECURE Always On</span>
+        <span class="spec-pill">Signed Self-Updates</span>
+      </div>
+    </section>
+
+    <!-- How It Works -->
+    <section id="how-it-works" class="section-block" aria-labelledby="how-heading">
+      <div class="section-header">
+        <span class="eyebrow">How It Works</span>
+        <h2 id="how-heading">Four Steps From Zero to Burned</h2>
+        <p>Every session starts fresh, derives ephemeral keys solely inside your devices, and leaves nothing behind when closed.</p>
+      </div>
+      <div class="steps-grid">
+        <article class="step-card">
+          <span class="step-number">01</span>
+          <h3>Create a Room</h3>
+          <p>Choose a Room Lifetime (<code>15m</code> to <code>24h</code>), optional Screen-Burn timer (<code>30s</code> to <code>5m</code> after read), Idle Auto-Burn, and an optional Shared Passphrase hardened with 600,000 PBKDF2-SHA256 iterations.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-number">02</span>
+          <h3>Pair Once</h3>
+          <p>Share the single-use invite link (<code>#jt=…&amp;pub=…</code>), QR code, or 10-character zero-knowledge code (<code>XXXXX-XXXXX</code>). Keys stay in the URL fragment; claiming burns the invite atomically.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-number">03</span>
+          <h3>Verify Safety Code</h3>
+          <p>Compare the 6-word BIP-39 Safety Code (5,200 SHA-256 rounds over HKDF-derived room keys, or scan its public QR) over voice or in person to rule out any man-in-the-middle interception.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-number">04</span>
+          <h3>Chat &amp; Send Photos in RAM</h3>
+          <p>Messages and EXIF-stripped photos advance a forward-secret dual-chain ratchet and burn off the relay immediately on delivery ack. Tapping Burn Room, hitting the idle timer, or closing wipes all local RAM state.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Detailed Features Bento Grid -->
+    <section id="features" class="section-block" aria-labelledby="features-heading">
+      <div class="section-header">
+        <span class="eyebrow">Platform Capabilities</span>
+        <h2 id="features-heading">Engineered for Ephemeral Privacy</h2>
+        <p>Full cryptographic parity between Android and the Web companion with defense-in-depth at every layer.</p>
+      </div>
+      <div class="bento-features">
+        <article class="feature-card feature-card-accent">
+          <span class="feature-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+          </span>
+          <h3>Forward-Secret Protocol (<code>tunnel-v1</code>)</h3>
+          <p>Ephemeral ECDH P-256 key agreement feeding HKDF-SHA256 dual sending/receiving chains, AES-256-GCM encryption, and bucketed length padding (up to 720 KB). Enforces canonical base64url, strict monotonic sequence checks, replay rejection, and a 3-strike decrypt halt.</p>
+        </article>
+
+        <article class="feature-card">
+          <span class="feature-icon feature-icon-alt" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+              <circle cx="9" cy="9" r="1.5"></circle>
+              <path d="m21 15-5-5L6 20"></path>
+            </svg>
+          </span>
+          <h3>Inline Encrypted Photos (<code>v1.5.0</code>)</h3>
+          <p>Attach, paste, or drop photos up to 512 KB compressed (WebP/JPEG) inside the same forward-secret <code>tunnel-v1</code> ratchet with optional captions. Automatically strips all EXIF &amp; GPS metadata on-device, validates magic bytes, renders strictly in RAM (zero disk writes or save buttons), and wipes pixels on vanish or burn.</p>
+        </article>
+
+        <article class="feature-card">
+          <span class="feature-icon feature-icon-alt" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+          </span>
+          <h3>Dedicated Paired Contacts &amp; Direct Ring</h3>
+          <p>Opt-in standalone <code>Contacts</code> tab (via the floating <code>Rooms | Contacts</code> nav bar) backed by an Android Hardware Keystore vault. Uses ECDSA P-256 Proof-of-Possession mailboxes, v2 bound ring signatures, instant search, monogram profile cards, one-tap FCM Direct Ring, local sender blocking, and unpaired rings defaulted to off.</p>
+        </article>
+
+        <article class="feature-card">
+          <span class="feature-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <path d="m9 12 2 2 4-4"></path>
+            </svg>
+          </span>
+          <h3>Android Device Hardening</h3>
+          <p>Always-on <code>FLAG_SECURE</code> blocks screenshots, screen recordings, and Recents thumbnails, paired with Android 14+ capture notices. Includes zero-permission Android Photo Picker, optional Biometric/PIN App Lock, foreground <code>remoteMessaging</code> keep-alive, auto-clearing sensitive clipboard, ZXing QR scanning, and verified App Links.</p>
+        </article>
+
+        <article class="feature-card">
+          <span class="feature-icon feature-icon-alt" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            </svg>
+          </span>
+          <h3>Obsidian Glass &amp; Alpine Porcelain UI</h3>
+          <p>Adaptive Dark and Light themes (<code>System</code>, <code>Dark</code>, or <code>Light</code> in Android Settings with dynamic edge-to-edge system bars, plus a RAM-only theme toggle on Web), modular Bento Grid dashboards, glass chat bubbles, fullscreen photo lightbox, and a floating pill composer.</p>
+        </article>
+
+        <article class="feature-card">
+          <span class="feature-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+              <path d="M16 16h5v5"></path>
+            </svg>
+          </span>
+          <h3>Signed In-App Auto-Updates</h3>
+          <p>Update manifests (<code>latest.json</code>) are signed offline with ECDSA P-256. Android verifies the signature, download SHA-256, package name, <code>versionCode</code>, and official release certificate before prompting install with <code>USER_ACTION_REQUIRED</code>. Custom unsigned relays can never force-update.</p>
+        </article>
+
+        <article class="feature-card">
+          <span class="feature-icon feature-icon-alt" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="20" height="14" x="2" y="3" rx="2"></rect>
+              <line x1="8" x2="16" y1="21" y2="21"></line>
+              <line x1="12" x2="12" y1="17" y2="21"></line>
+            </svg>
+          </span>
+          <h3>Zero-Persistence Web Companion</h3>
+          <p>Chat and exchange encrypted photos with Android peers from any modern browser without installing anything. Uses zero <code>localStorage</code>, <code>sessionStorage</code>, or <code>indexedDB</code>, renders photos directly to RAM-only <code>&lt;canvas&gt;</code> under strict <code>img-src 'self'</code> CSP, blurs messages on tab unfocus, and supports double-<code>Esc</code> panic burn.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Privacy & Threat Model Table -->
+    <section id="security" class="section-block" aria-labelledby="security-heading">
+      <div class="section-header">
+        <span class="eyebrow">Privacy Architecture</span>
+        <h2 id="security-heading">What Lives Where</h2>
+        <p>Tunnel minimizes relay visibility by design. Only opaque ciphertext and short-lived TTL records ever touch the backend.</p>
+      </div>
+      <div tabindex="0" role="region" aria-labelledby="privacy-table-caption" class="table-wrapper">
+        <table class="privacy-table">
+          <caption id="privacy-table-caption">Data storage comparison between your device and the Tunnel relay server</caption>
+          <thead>
+            <tr>
+              <th scope="col">Data Type</th>
+              <th scope="col">On Your Device</th>
+              <th scope="col">On Tunnel Relay Server</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Messages &amp; Encrypted Photos</th>
+              <td><span class="status-chip status-chip-device">RAM Only</span> Photos are EXIF/GPS-stripped on-device, held solely in volatile memory (max 20 photos/room), and wiped on Burn, Screen-Burn, Idle timeout, or exit.</td>
+              <td><span class="status-chip status-chip-none">Never Seen</span> Server receives only bucket-padded AES-256-GCM ciphertext; never holds keys or distinguishes text from photos.</td>
+            </tr>
+            <tr>
+              <th scope="row">Room &amp; Ratchet Keys</th>
+              <td><span class="status-chip status-chip-device">RAM Only</span> Ephemeral ECDH P-256 keypair and HKDF dual-chain state; non-exportable on WebCrypto.</td>
+              <td><span class="status-chip status-chip-none">Never Seen</span> Host invite key stays in the URL fragment (<code>#jt=…&amp;pub=…</code>), never sent over HTTP.</td>
+            </tr>
+            <tr>
+              <th scope="row">Room Metadata &amp; Queued Ciphertexts</th>
+              <td>Displayed live until acknowledged or burned.</td>
+              <td>Short-lived opaque ciphertext deleted atomically on delivery ack, explicit Burn, or Firestore TTL expiration (max 24h).</td>
+            </tr>
+            <tr>
+              <th scope="row">10-Char Pairing Codes</th>
+              <td>Generated client-side via CSPRNG; derived with 600k PBKDF2-SHA256.</td>
+              <td>Stores only hashed lookup ID and encrypted invite bundle for at most 5 minutes; deleted on first lookup.</td>
+            </tr>
+            <tr>
+              <th scope="row">Paired Contacts Vault (Android)</th>
+              <td><span class="status-chip status-chip-device">Opt-In Vault</span> Nicknames and public keys encrypted locally via Android Hardware Keystore; wipeable anytime.</td>
+              <td>Stores only public keys, PoP-verified mailbox metadata, FCM push token, and TTL-expiring signed ring envelopes (no nicknames or social graph).</td>
+            </tr>
+            <tr>
+              <th scope="row">Push Notifications &amp; Alerts</th>
+              <td>Rendered locally with generic copy; browser notifications never contain chat text or room IDs.</td>
+              <td>Relays generic wake pings only (<code>"New encrypted message"</code> / encrypted ring trigger) with zero message plaintext.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Cryptographic Verification & Install Guide -->
+    <section id="install" class="section-block" aria-labelledby="install-heading">
+      <div class="section-header">
+        <span class="eyebrow">Cryptographic Verification &amp; Setup</span>
+        <h2 id="install-heading">Verify &amp; Install on Android</h2>
+        <p>Every official release is signed with the same offline keystore and verified by both Android and the built-in updater.</p>
+      </div>
+      <div class="verify-grid">
+        <div class="panel-card">
+          <h3>Official Release Fingerprints</h3>
+          <div class="meta">
+            <div class="meta-item">
+              <span class="label">Package &amp; Build</span>
+              <code>com.imediax.tunnel · v1.5.0 (versionCode 7, 2,725,425 bytes, API 26+)</code>
+            </div>
+            <div class="meta-item">
+              <span class="label">APK SHA-256</span>
+              <code>b21342661e14cecf2e083310fd0156354b39e1d2397f48a20c9dba7119b9b3b2</code>
+            </div>
+            <div class="meta-item">
+              <span class="label">Signing Certificate SHA-256</span>
+              <code>3F:6C:EB:4C:43:5C:5C:72:CD:E4:FC:DF:D3:48:D5:A0:1E:62:41:B9:10:2E:47:45:56:23:3A:03:28:7A:B5:25</code>
+            </div>
+            <div class="meta-item">
+              <span class="label">Manifest Signing Public Key (ECDSA P-256)</span>
+              <code>BP9Gglcip-1dvvNU5I1LcdQ6KeDflVzMK0Rl21ZI_bd6IauKoaXc3YU38gkJjVCDECNhLD0kDWXlLd-Udr3NuI4</code>
+            </div>
+          </div>
+          <p class="footnote">Verify your downloaded file locally before installing:</p>
+          <pre class="code-block"><code>sha256sum tunnel-v1.5.0.apk</code></pre>
+        </div>
+
+        <div class="panel-card">
+          <h3>How to Install</h3>
+          <ol class="install-list">
+            <li><strong>Download the APK:</strong> Tap the download button at the top of this page on your Android phone (Android 8.0+ / API 26+).</li>
+            <li><strong>Allow installation:</strong> When prompted, enable <em>Install unknown apps</em> for your browser once. Verified releases upgrade cleanly over previous <code>com.imediax.tunnel</code> versions without losing your opt-in Contacts vault.</li>
+            <li><strong>Launch &amp; harden:</strong> Optionally enable <em>Biometric / PIN App Lock</em> and <em>Message Notifications</em> in Tunnel Settings, and turn on <em>Paired Contacts</em> from the dedicated <code>Contacts</code> tab if you want one-tap Direct Ring.</li>
+          </ol>
+          <p class="footnote">Already on Tunnel v1.4.0 or earlier? Open Tunnel Settings and tap <em>Check</em> under App Version to update automatically with full signature verification.</p>
+          <a class="btn btn-secondary" href="/downloads/latest.json">Inspect Signed latest.json Manifest</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Release Notes & FAQ Accordion -->
+    <section class="section-block accordion" aria-labelledby="faq-heading">
+      <div class="section-header">
+        <span class="eyebrow">Release Notes &amp; FAQ</span>
+        <h2 id="faq-heading">Everything Else You Might Ask</h2>
+      </div>
+
+      <details class="accordion-item" open>
+        <summary>What is new in Tunnel v1.5.0?</summary>
+        <div class="accordion-body">
+          <ul>
+            <li><strong>Inline End-to-End Encrypted Photos (up to 512 KB):</strong> Send photos with optional captions directly inside the existing forward-secret <code>tunnel-v1</code> ratchet on both Web and Android (attach via picker, clipboard paste, or drag-and-drop on Web; zero-permission Android Photo Picker on Android).</li>
+            <li><strong>Automatic EXIF/GPS Stripping &amp; RAM-Only Lightbox:</strong> Every photo is re-encoded strictly in RAM before encryption (removing camera/location metadata while preserving orientation), validated by strict WebP/JPEG magic bytes, rendered exclusively to RAM canvases/bitmaps (zero disk writes, zero save buttons), and wiped on vanish, eviction, or room burn.</li>
+            <li><strong>Reliability &amp; Hardening Fixes:</strong> Fixed transient relay connection retries, Firestore expired ring reuse, rate-limiter isolation on room metadata checks, Web room-tab focus preservation, and Android pending-message retry &amp; host short-code SAS reminders.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="accordion-item">
+        <summary>What is new in Tunnel v1.4.0?</summary>
+        <div class="accordion-body">
+          <ul>
+            <li><strong>Multi-Chat (up to 5 concurrent rooms):</strong> Keep up to 5 independent RAM-only E2EE rooms open simultaneously on Android and Web via a live Active Rooms switcher strip with status dots, room labels, countdown timers, unread badges, and a <code>+ New</code> button.</li>
+            <li><strong>2-Tap Panic Burn All:</strong> Rapid pinned <code>Burn All</code> pill (3-second arming → <em>Confirm All!</em>) wipes and burns every open room immediately with zero modal latency. Also available in the top bar, Burn confirmation dialogs, and the ongoing notification action (dynamically switches to <code>Burn All</code> when more than 1 room is active).</li>
+            <li><strong>Isolated per-room state &amp; deferred burn timers:</strong> Each room preserves its own ratchet session, polling loop, draft, unread count, and screen-burn deadlines. Incoming messages in background rooms stay <em>burns when read</em> until you open that room while foregrounded and unlocked.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="accordion-item">
+        <summary>What is new in Tunnel v1.3.0?</summary>
+        <div class="accordion-body">
+          <ul>
+            <li><strong>Obsidian Glass &amp; Alpine Porcelain redesign:</strong> Adaptive Dark and Light themes across Android (<code>System</code> / <code>Dark</code> / <code>Light</code> in Settings with dynamic edge-to-edge system bars) and Web (RAM-only theme toggle), frosted glass surfaces, and 28 custom 24dp vector icons.</li>
+            <li><strong>Modular Bento dashboard:</strong> Quick-action <em>New Room</em> and <em>Scan QR</em> tiles, Room Configuration card, unified <em>10-Char Code / Invite Link</em> join switcher, glass chat bubbles, and a floating pill composer.</li>
+            <li><strong>Dedicated Contacts tab:</strong> Paired Contacts moved completely off the primary Lobby into a standalone searchable tab via a frosted floating bottom nav bar (<code>Rooms | Contacts</code>) with deterministic monogram avatars, one-tap Ring triggers, and automatic <code>/c/#…</code> deep-link routing.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="accordion-item">
+        <summary>What security hardening landed in v1.2.0?</summary>
+        <div class="accordion-body">
+          <ul>
+            <li><strong>Signed in-app updates:</strong> Offline ECDSA P-256 manifest signing plus APK package name, <code>versionCode</code>, and release certificate checks before install; unsigned custom relays cannot force-update.</li>
+            <li><strong>Stronger short codes:</strong> 10-character (<code>XXXXX-XXXXX</code>) pairing and contact add codes derived via 600,000 PBKDF2-SHA256 iterations (<code>tunnel-code-v2</code>).</li>
+            <li><strong>Hardened Paired Contacts &amp; relay:</strong> ECDSA PoP mailbox registration and token rotation, v2 bound ring signatures, local sender blocklist, unpaired rings defaulted to off, fail-closed rate limits, HSTS, strict CSP headers, and safer vault/clipboard lifecycle handling.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="accordion-item">
+        <summary>Can Android and Web users chat with each other?</summary>
+        <div class="accordion-body">
+          <p>Yes. Both clients implement the exact same <code>tunnel-v1</code> forward-secret ratchet and <code>tunnel-code-v2</code> 10-character code derivation. An Android host can send a link, QR code, or 10-character code to someone in a desktop or mobile browser, and vice versa — the 6-word BIP-39 Safety Code matches identically on both sides.</p>
+        </div>
+      </details>
+
+      <details class="accordion-item">
+        <summary>How do Zero-Knowledge Paired Contacts work without storing my chat history?</summary>
+        <div class="accordion-body">
+          <p>Paired Contacts are strictly opt-in and only store public keys plus your chosen local nicknames inside an Android Hardware Keystore-encrypted vault. Tapping <em>Ring</em> creates a brand-new ephemeral room and sends a signed, encrypted wake notification to your contact's device. Once they accept, you chat in a fresh RAM-only room that burns completely when closed.</p>
+        </div>
+      </details>
+
+      <details class="accordion-item">
+        <summary>Why should I check the SHA-256 hash or Safety Code?</summary>
+        <div class="accordion-body">
+          <p>Comparing the APK SHA-256 verifies you downloaded the exact signed binary built for <code>tunnel-me.web.app</code>. Inside each chat, comparing all 6 Safety Code words out-of-band (especially when pairing via a 10-character code) cryptographically confirms no relay or third party swapped keys during setup.</p>
+        </div>
+      </details>
+    </section>
+
+    <footer class="site-footer">
+      <span>Tunnel · <code>com.imediax.tunnel</code> · Hosted on <code>tunnel-me.web.app</code></span>
+      <div class="footer-links">
+        <a href="/">Open Web App</a>
+        <a href="/downloads/tunnel-v1.5.0.apk" download="tunnel-v1.5.0.apk">Direct APK Download</a>
+        <a href="/downloads/latest.json">Signed Manifest</a>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>

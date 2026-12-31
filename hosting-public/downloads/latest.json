@@ -1,0 +1,9 @@
+{
+  "versionCode": 7,
+  "versionName": "1.5.0",
+  "apkUrl": "https://tunnel-me.web.app/downloads/tunnel-v1.5.0.apk",
+  "sha256": "b21342661e14cecf2e083310fd0156354b39e1d2397f48a20c9dba7119b9b3b2",
+  "changelog": "\u2022 Inline end-to-end encrypted photos (up to 512 KB compressed WebP/JPEG) with optional captions inside the existing forward-secret tunnel-v1 ratchet across Android and Web\n\u2022 Automatic on-device EXIF & GPS metadata stripping with orientation preservation, strict WebP/JPEG magic-byte validation, and 20-photo per-room RAM cap\n\u2022 Zero-persistence photo viewing: zero-permission Android Photo Picker and fullscreen RAM-only PhotoViewerDialog under FLAG_SECURE (no disk save button)\n\u2022 Reliability & hardening fixes: transient relay connection retries, Firestore expired ring reuse fix, rate-limiter isolation, Android pending-outbound retry, and host short-code SAS reminder",
+  "minSupportedVersionCode": 1,
+  "manifestSig": "MEUCIQCQD9vJzXc02S+h0j2EnrX5tkwFqTr3DhSEDq6C9q3esQIgWIr4pW2Z44KlfMykQAwd4rdabY+9HV2T+zIjHNBl35k="
+}

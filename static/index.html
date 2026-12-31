@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#070a0f" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f4f7fa" media="(prefers-color-scheme: light)" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Tunnel — Paired Anonymous Burn Chat</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="brand" id="brand-home" type="button" aria-label="Tunnel home">
+        <span class="brand-badge" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="M9.5 12.5 11.2 14.2 14.8 10.5"></path>
+          </svg>
+        </span>
+        <span>
+          <span class="brand-title">Tunnel</span>
+          <span class="brand-sub">Zero-Account · RAM-Only · E2EE</span>
+        </span>
+      </button>
+      <div class="topbar-actions">
+        <span id="header-timer" class="pill pill-muted is-hidden"></span>
+        <button id="header-burn-btn" type="button" class="btn btn-danger btn-sm is-hidden">Burn Room</button>
+        <a id="nav-android-app" class="nav-pill-link" href="/downloads/">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect>
+            <path d="M12 18h.01"></path>
+          </svg>
+          <span>Android App</span>
+        </a>
+        <button
+          id="theme-toggle-btn"
+          type="button"
+          class="icon-btn"
+          aria-label="Switch color theme"
+          aria-pressed="false"
+          title="Toggle Dark / Light theme (RAM-only)"
+        >
+          <svg id="theme-icon-sun" class="is-hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path>
+            <path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path>
+            <path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path>
+            <path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path>
+            <path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="alerts-bar" class="alerts-bar" role="region" aria-label="Zero-knowledge alert controls">
+      <div class="alerts-toggles">
+        <button
+          id="notify-toggle-btn"
+          type="button"
+          class="chip-toggle"
+          aria-pressed="false"
+          title="Opt-in generic browser notifications (no message text, room IDs, or tokens)"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span id="notify-toggle-label">Alerts: Off</span>
+        </button>
+        <button
+          id="sound-toggle-btn"
+          type="button"
+          class="chip-toggle"
+          aria-pressed="false"
+          title="Opt-in synthesized chime sound (no external audio files)"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <span id="sound-toggle-label">Chime: Off</span>
+        </button>
+        <button
+          id="blur-toggle-btn"
+          type="button"
+          class="chip-toggle is-active"
+          aria-pressed="true"
+          title="Blur chat messages when tab or window loses focus"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span id="blur-toggle-label">Privacy Blur: On</span>
+        </button>
+      </div>
+      <span class="privacy-hint">Generic alerts only</span>
+    </div>
+
+    <div id="rooms-strip" class="rooms-strip is-hidden" role="region" aria-label="Active encrypted rooms">
+      <div id="rooms-tabs" class="rooms-tabs" role="tablist" aria-label="Open chat rooms"></div>
+      <div class="rooms-strip-actions">
+        <button id="new-room-tab-btn" type="button" class="room-add-btn" title="Open another encrypted room">+ New</button>
+        <button id="panic-burn-all-btn" type="button" class="btn btn-panic btn-sm" title="Panic burn all open rooms immediately">Burn All</button>
+      </div>
+    </div>
+
+    <main class="main-content">
+      <div id="multi-tab-warning" class="alert alert-warning is-hidden" role="status">
+        Another Tunnel tab appears active. Avoid opening duplicate rooms in parallel tabs.
+      </div>
+      <div id="global-error" class="alert alert-danger is-hidden" role="alert"></div>
+
+      <!-- VIEW 1: LOBBY (MODULAR BENTO DASHBOARD) -->
+      <section id="view-lobby" class="stack">
+        <div class="bento-grid">
+          <div class="bento-hero bento-card-full">
+            <span class="bento-eyebrow">Ephemeral Cryptographic Relay</span>
+            <h2>Private 1:1 Rooms in RAM</h2>
+            <p class="muted">
+              Share a single-use link, QR code, or 10-character code. Messages are forward-secret,
+              live strictly in memory, and burn off the relay the moment they are delivered.
+            </p>
+            <div class="bento-meta-row">
+              <span class="status-pill">ECDH P-256</span>
+              <span class="status-pill">Forward-Secret Ratchet</span>
+              <span class="status-pill">AES-256-GCM</span>
+              <span class="status-pill">Zero Persistence</span>
+            </div>
+          </div>
+
+          <!-- BENTO CARD 1: CREATE PRIVATE ROOM -->
+          <div class="bento-card bento-card-accent">
+            <span class="bento-eyebrow">Room Configuration</span>
+            <h3>Start a Private Room</h3>
+
+            <div class="field-grid">
+              <div class="field">
+                <label for="ttl-select">Room Lifetime</label>
+                <select id="ttl-select">
+                  <option value="900">15 minutes</option>
+                  <option value="3600" selected>1 hour</option>
+                  <option value="21600">6 hours</option>
+                  <option value="86400">24 hours</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="vanish-select">Screen-Burn Timer</label>
+                <select id="vanish-select">
+                  <option value="0" selected>Keep in RAM until Burn</option>
+                  <option value="30">30 seconds after read</option>
+                  <option value="60">60 seconds after read</option>
+                  <option value="300">5 minutes after read</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="idle-burn-select">Idle Auto-Burn</label>
+                <select id="idle-burn-select">
+                  <option value="0" selected>Off</option>
+                  <option value="300">5 minutes idle</option>
+                  <option value="900">15 minutes idle</option>
+                  <option value="1800">30 minutes idle</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="checkbox-row">
+                <input id="use-passphrase-toggle" type="checkbox" />
+                <span>Require shared passphrase (600k PBKDF2-SHA256)</span>
+              </label>
+              <label for="create-passphrase-input" class="sr-only">Shared passphrase</label>
+              <input
+                id="create-passphrase-input"
+                type="password"
+                class="is-hidden"
+                placeholder="Enter shared passphrase..."
+                autocomplete="new-password"
+                spellcheck="false"
+              />
+            </div>
+
+            <button id="start-chat-btn" type="button" class="btn btn-primary btn-block">
+              Create Private Room
+            </button>
+          </div>
+
+          <!-- BENTO CARD 2: JOIN SESSION WITH SEGMENTED TAB SWITCHER -->
+          <div class="bento-card">
+            <span class="bento-eyebrow">Join Session</span>
+            <h3>Pair with an Invite</h3>
+            <p class="muted">Enter a host's 10-character pairing code or paste a single-use invite URL.</p>
+
+            <div class="segmented-tabs" role="tablist" aria-label="Join method">
+              <button
+                id="join-tab-code"
+                type="button"
+                class="segmented-tab is-active"
+                role="tab"
+                aria-selected="true"
+                aria-controls="join-panel-code"
+              >
+                10-Char Code
+              </button>
+              <button
+                id="join-tab-link"
+                type="button"
+                class="segmented-tab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="join-panel-link"
+              >
+                Invite Link
+              </button>
+            </div>
+
+            <div id="join-panel-code" role="tabpanel" aria-labelledby="join-tab-code">
+              <form id="join-code-form" class="row-gap" autocomplete="off">
+                <label for="join-code-input" class="sr-only">10-character pairing code</label>
+                <input
+                  id="join-code-input"
+                  type="text"
+                  placeholder="10-char code (e.g. K7P4M-9X2NQ)"
+                  maxlength="13"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                />
+                <button id="join-code-btn" type="submit" class="btn btn-secondary">Pair</button>
+              </form>
+            </div>
+
+            <div id="join-panel-link" class="is-hidden" role="tabpanel" aria-labelledby="join-tab-link">
+              <form id="join-link-form" class="row-gap" autocomplete="off">
+                <label for="join-link-input" class="sr-only">Tunnel invite link</label>
+                <input
+                  id="join-link-input"
+                  type="text"
+                  placeholder="Paste invite link (/r/...#jt=...&pub=...)"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <button id="join-link-btn" type="submit" class="btn btn-secondary">Join</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <footer class="trust-footer">
+          ECDH P-256 · Forward-Secret Ratchet · AES-256-GCM · No Accounts · No Disk Storage
+          · <a href="/downloads/">Android App &amp; Full Overview</a>
+        </footer>
+      </section>
+
+      <!-- VIEW 2: JOIN CONFIRMATION (when opening /r/<id>#jt=...&pub=...) -->
+      <section id="view-join-confirm" class="stack is-hidden">
+        <div class="card bento-card-accent">
+          <span class="bento-eyebrow">Host Key Fingerprint Verified</span>
+          <h2>Join Encrypted Burn Chat</h2>
+          <p class="muted" id="join-confirm-desc">
+            You're about to claim this single-use invite and establish a forward-secret E2EE session.
+          </p>
+          <div id="join-passphrase-wrap" class="field is-hidden">
+            <label for="join-passphrase-input">Room Passphrase</label>
+            <input
+              id="join-passphrase-input"
+              type="password"
+              placeholder="Enter passphrase shared by the host..."
+              autocomplete="new-password"
+              spellcheck="false"
+            />
+          </div>
+          <div class="field">
+            <label for="join-vanish-select">Auto-Vanish Messages on Screen</label>
+            <select id="join-vanish-select">
+              <option value="0" selected>Keep in RAM until Burn / Close</option>
+              <option value="30">30 seconds after read</option>
+              <option value="60">60 seconds after read</option>
+              <option value="300">5 minutes after read</option>
+            </select>
+          </div>
+          <div class="row-gap">
+            <button id="confirm-join-btn" type="button" class="btn btn-primary flex-1">Connect Now</button>
+            <button id="cancel-join-btn" type="button" class="btn btn-secondary">Cancel</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: WAITING FOR PEER (HOST) -->
+      <section id="view-waiting" class="stack is-hidden">
+        <div class="card bento-card-accent">
+          <div class="row-between">
+            <div>
+              <span class="bento-eyebrow">Single-Use Invite</span>
+              <h2>Waiting for Peer</h2>
+            </div>
+            <span class="pill pill-accent pulse">Waiting…</span>
+          </div>
+          <p class="muted">
+            Send this <strong>single-use</strong> link or QR code to your peer.
+            Once claimed, no third party can enter this room.
+          </p>
+
+          <div class="invite-box">
+            <code id="invite-url-text"></code>
+          </div>
+
+          <div class="qr-wrap">
+            <canvas id="invite-qr-canvas" width="220" height="220" aria-label="Invite QR Code"></canvas>
+          </div>
+
+          <div class="row-gap">
+            <button id="copy-invite-btn" type="button" class="btn btn-primary flex-1">Copy Invite Link</button>
+            <button id="share-invite-btn" type="button" class="btn btn-secondary is-hidden">Share</button>
+          </div>
+          <div id="short-code-box" class="short-code-box is-hidden">
+            <div class="muted">One-time 10-char pairing code (5m, zero-knowledge)</div>
+            <div id="short-code-display" class="short-code-display">—</div>
+            <div class="row-gap">
+              <button id="copy-short-code-btn" type="button" class="btn btn-secondary btn-sm">Copy Code</button>
+              <span id="short-code-expiry" class="pill pill-muted"></span>
+            </div>
+          </div>
+          <div id="clipboard-timer" class="clipboard-timer is-hidden" role="status"></div>
+          <button id="gen-short-code-btn" type="button" class="btn btn-secondary btn-block">
+            Generate 10-Char Pairing Code (5m)
+          </button>
+          <button id="cancel-waiting-btn" type="button" class="btn btn-danger-outline btn-block">
+            Cancel &amp; Burn Room
+          </button>
+        </div>
+      </section>
+
+      <!-- VIEW 4: ACTIVE PAIRED CHAT -->
+      <section id="view-chat" class="chat-layout is-hidden">
+        <div class="safety-bar">
+          <div class="safety-left">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span class="safety-label">E2EE Paired</span>
+            <span id="conn-pill" class="conn-pill">Connected</span>
+          </div>
+          <button id="safety-code-btn" type="button" class="safety-code-chip" title="Verify with peer out-of-band">
+            Verify: <strong id="safety-code-text">—</strong>
+          </button>
+        </div>
+        <div id="short-code-sas-banner" class="alert alert-warning is-hidden" role="status">
+          Joined via 10-char code — compare all 6 Safety Code words with your peer before sending secrets.
+        </div>
+
+        <div id="messages-list" class="messages-list" role="log" aria-live="polite" aria-relevant="additions">
+          <div class="system-msg">
+            End-to-end encrypted &amp; forward-secret. Messages exist only in RAM and burn off the server on delivery.
+          </div>
+        </div>
+
+        <div id="pending-retry-hint" class="pending-hint is-hidden" role="status">
+          Previous message did not send yet — click Retry to deliver it safely in sequence.
+        </div>
+
+        <div id="photo-preview-bar" class="photo-preview-bar is-hidden" role="status" aria-live="polite">
+          <canvas id="photo-preview-canvas" class="photo-preview-canvas" width="44" height="44" aria-label="Selected photo preview"></canvas>
+          <div class="photo-preview-meta">
+            <strong id="photo-preview-title">Photo ready</strong>
+            <span id="photo-preview-detail" class="photo-preview-detail">EXIF stripped · RAM-only</span>
+          </div>
+          <button id="photo-preview-clear" type="button" class="btn btn-secondary btn-sm">Remove</button>
+        </div>
+
+        <form id="composer-form" class="composer" autocomplete="off">
+          <input id="photo-file-input" type="file" accept="image/*" class="sr-only" />
+          <button
+            id="attach-photo-btn"
+            type="button"
+            class="composer-icon-btn"
+            aria-label="Attach encrypted photo"
+            title="Send encrypted photo (auto-compressed up to 512 KB, EXIF stripped)"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+              <circle cx="9" cy="9" r="2"></circle>
+              <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
+            </svg>
+          </button>
+          <label for="message-input" class="sr-only">Encrypted message</label>
+          <textarea
+            id="message-input"
+            rows="1"
+            placeholder="Write an encrypted message or paste/drop a photo…"
+            maxlength="16000"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+          ></textarea>
+          <button id="send-btn" type="submit" class="btn btn-primary">Send</button>
+        </form>
+        <div id="panic-hint" class="panic-hint">Press Esc twice to panic-burn room</div>
+      </section>
+
+      <!-- VIEW 5: BURNED / EXPIRED -->
+      <section id="view-burned" class="stack is-hidden">
+        <div class="card burned-card">
+          <span class="bento-eyebrow">Session Wiped</span>
+          <h2>Chat Burned</h2>
+          <p id="burned-reason" class="muted">
+            All messages, ratchet keys, and server ciphertexts have been permanently destroyed.
+          </p>
+          <button id="new-chat-btn" type="button" class="btn btn-primary btn-block">
+            Start a New Burn Chat
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="safety-dialog" class="modal-dialog" closedby="any" aria-labelledby="safety-dialog-title">
+    <h3 id="safety-dialog-title">6-Word Safety Code</h3>
+    <p class="muted">
+      Compare these six words with your peer over a separate channel (call or in person).
+      If they match identically, no man-in-the-middle is present.
+    </p>
+    <div id="safety-dialog-code" class="safety-big-code">—</div>
+    <div class="safety-qr-wrap">
+      <canvas id="safety-qr-canvas" width="160" height="160" aria-label="6-word Safety Code QR"></canvas>
+    </div>
+    <button id="close-safety-dialog" type="button" class="btn btn-primary btn-block">Done</button>
+  </dialog>
+
+  <dialog id="photo-dialog" class="modal-dialog photo-dialog" closedby="any" aria-labelledby="photo-dialog-title">
+    <div class="row-between photo-dialog-header">
+      <h3 id="photo-dialog-title">Encrypted Photo</h3>
+      <button id="close-photo-dialog" type="button" class="btn btn-secondary btn-sm">Close</button>
+    </div>
+    <div class="photo-dialog-stage">
+      <canvas id="photo-dialog-canvas" class="photo-dialog-canvas" width="1" height="1" aria-label="Encrypted photo fullscreen view"></canvas>
+    </div>
+    <p id="photo-dialog-caption" class="muted photo-dialog-caption is-hidden"></p>
+  </dialog>
+
+  <script defer src="/static/wordlist.js"></script>
+  <script defer src="/static/qr.js"></script>
+  <script defer src="/static/crypto.js"></script>
+  <script defer src="/static/shortcode.js"></script>
+  <script defer src="/static/api.js"></script>
+  <script defer src="/static/notifications.js"></script>
+  <script defer src="/static/ui.js"></script>
+  <script defer src="/static/chat.js"></script>
+</body>
+</html>

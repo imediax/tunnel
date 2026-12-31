@@ -1,0 +1,111 @@
+rules_version = '2';
+
+// ============================================================================
+// Tunnel — Cloud Firestore Security Rules (Default-Deny Client Access)
+// ============================================================================
+//
+// Project  : <GCP_PROJECT_ID>
+// Database : (default) (Standard edition, Native mode)
+//
+// Security Architecture:
+//   - Tunnel uses ZERO Firebase Authentication and ZERO client-side
+//     Firestore SDKs (Web clients in static/ and Android clients in android/
+//     communicate exclusively with the Cloud Run HTTP API).
+//   - All Firestore reads, atomic writes, and deletions to `tunnel_rooms`,
+//     `tunnel_messages`, `tunnel_short_codes`, `tunnel_contact_codes`,
+//     `tunnel_mailboxes`, and `tunnel_rings` are executed strictly server-side
+//     by the Cloud Run backend (db.py: FirestoreRoomDB) via the Firestore REST
+//     API using the dedicated backend GCP service account
+//     (tunnel-run@<GCP_PROJECT_ID>.iam.gserviceaccount.com per
+//     cloudbuild.yaml).
+//   - Server-side service account requests authenticate via Google Cloud IAM
+//     and bypass Firestore client Security Rules, so locking down all client
+//     access here has zero impact on backend operations.
+//   - Co-tenancy note: A blanket default-deny across the entire database
+//     protects Tunnel and any co-tenant server-managed collections in this
+//     same `(default)` database from any direct client SDK, REST, or
+//     unauthenticated/authenticated token access.
+//
+// ============================================================================
+// Assumed Server-Side Data Model (Managed Exclusively by Cloud Run Backend)
+// ============================================================================
+//
+// Collection: tunnel_rooms
+// Document ID: {room_id} (12-64 chars: ^[A-Za-z0-9_-]{12,64}$)
+// Fields:
+//   - id                  : string    (required, immutable)
+//   - status              : string    (required, 'waiting' | 'paired')
+//   - host_token_hash     : string    (required, immutable, SHA-256 hex)
+//   - guest_token_hash    : string?   (nullable, set once on join, SHA-256 hex)
+//   - join_token_hash     : string?   (nullable, SHA-256 hex, cleared to null on join)
+//   - host_pub_fp         : string    (required, immutable, 64-char hex SHA-256)
+//   - guest_pub           : string?   (nullable, set once on join, base64url P-256 SPKI)
+//   - passphrase_required : bool      (required, immutable)
+//   - host_seq            : int       (required, monotonic >= 0)
+//   - guest_seq           : int       (required, monotonic >= 0)
+//   - host_ack_seq        : int       (required, monotonic >= 0)
+//   - guest_ack_seq       : int       (required, monotonic >= 0)
+//   - host_last_msg_hash  : string?   (nullable, SHA-256 hex digest for idempotent retry)
+//   - guest_last_msg_hash : string?   (nullable, SHA-256 hex digest for idempotent retry)
+//   - created_at          : int       (required, immutable, epoch seconds)
+//   - expires_at          : int       (required, immutable, epoch seconds)
+//   - expires_at_ts       : timestamp (required, immutable, Firestore native TTL target)
+//
+// Collection: tunnel_messages
+// Document ID: {room_id}_{sender}_{seq}
+// Fields:
+//   - room_id       : string    (required, immutable)
+//   - sender        : string    (required, immutable, 'host' | 'guest')
+//   - seq           : int       (required, immutable, > 0)
+//   - ciphertext    : string    (required, immutable, <= 970000 chars)
+//   - iv            : string    (required, immutable, 16-96 chars)
+//   - expires_at    : int       (required, immutable, epoch seconds)
+//   - expires_at_ts : timestamp (required, immutable, Firestore native TTL target)
+//
+// Collection: tunnel_short_codes
+//   - Managed exclusively server-side by the Cloud Run backend.
+//   - Stores only room short codes (IV prefix `tv[12]c:`).
+//
+// Collection: tunnel_contact_codes
+// Document ID: {lookup_id} (64-char hex SHA-256: ^[0-9a-f]{64}$)
+// Fields (Zero-Knowledge Contact Codes; server-only):
+//   - lookup_id     : string    (required, immutable, 64-char hex)
+//   - kind          : string    (required, immutable, 'contact')
+//   - payload       : string    (required, immutable, unindexed, <= 2048 chars)
+//   - iv            : string    (required, immutable, unindexed, ^tv[12]k:[0-9a-fA-F]{24}$)
+//   - expires_at    : int       (required, immutable, epoch seconds)
+//   - expires_at_ts : timestamp (required, immutable, Firestore native TTL target)
+//
+// Collection: tunnel_mailboxes
+// Document ID: {mailbox_id} (64-char hex SHA-256: ^[0-9a-f]{64}$)
+// Fields (Zero-Knowledge Paired Contacts + FCM Ring; server-only):
+//   - mailbox_id         : string    (required, immutable, 64-char hex SHA-256)
+//   - auth_token_hash    : string    (required, immutable, SHA-256 hex)
+//   - fcm_token          : string    (<= 512 chars, unindexed; empty string when unset)
+//   - pending_rings_meta : metadata  (pending ring metadata, unindexed)
+//   - created_at         : int       (required, immutable, epoch seconds)
+//   - updated_at         : int       (required, epoch seconds)
+//   - expires_at         : int       (required, epoch seconds)
+//   - expires_at_ts      : timestamp (required, Firestore native TTL target)
+//
+// Collection: tunnel_rings
+// Document ID: {mailbox_id}_{ring_id}
+// Fields (Zero-Knowledge Paired Contacts + FCM Ring; server-only):
+//   - mailbox_id    : string    (required, immutable, 64-char hex SHA-256)
+//   - ring_id       : string    (required, immutable, 12-64 chars: ^[A-Za-z0-9_-]{12,64}$)
+//   - ephem_pub     : string    (required, immutable, unindexed, ephemeral public key)
+//   - ciphertext    : string    (required, immutable, unindexed)
+//   - iv            : string    (required, immutable, unindexed, accepts ^tv1r:[0-9a-fA-F]{24}$)
+//   - expires_at    : int       (required, immutable, epoch seconds)
+//   - expires_at_ts : timestamp (required, immutable, Firestore native TTL target)
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Deny all direct client SDK reads (get, list) and writes (create, update,
+    // delete) across every collection and subcollection in the database.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

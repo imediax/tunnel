@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "580236397003",
+    "project_id": "plasma-winter-169521",
+    "storage_bucket": "plasma-winter-169521.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:580236397003:android:fad96da46345bbdce80e4e",
+        "android_client_info": {
+          "package_name": "com.imediax.tunnel"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC7y265B_te7DfnAtysKBlbAY4N1XBgZ3Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:580236397003:android:181f9d0d8139c8e4e80e4e",
+        "android_client_info": {
+          "package_name": "com.imediax.tunnel.debug"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC7y265B_te7DfnAtysKBlbAY4N1XBgZ3Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

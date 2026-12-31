@@ -1,0 +1,36 @@
+Copyright (c) 2026 imediax. All Rights Reserved.
+
+PROPRIETARY LICENSE — ALL RIGHTS RESERVED
+
+This repository and all source code, assets, documentation, cryptographic
+protocol implementations, and associated files ("Software") are the exclusive
+proprietary property of imediax ("Copyright Holder").
+
+Unless explicitly granted in a separate written agreement signed by the
+Copyright Holder, NO license or right is granted to you under copyright,
+patent, trademark, or any other intellectual property law. In particular, you
+may NOT:
+
+  1. Copy, reproduce, or redistribute the Software, in whole or in part;
+  2. Modify, adapt, translate, or create derivative works based on the Software;
+  3. Host, deploy, operate, sublicense, sell, lease, or otherwise exploit the
+     Software for personal, internal, or commercial purposes;
+  4. Remove or alter any copyright, trademark, or proprietary notices.
+
+If this repository is made publicly visible, viewing the source code is
+permitted solely for read-only inspection and security auditing, and does not
+grant any rights beyond those expressly provided by the hosting platform's
+terms of service (such as viewing or forking on GitHub where applicable).
+
+THIRD-PARTY SOFTWARE
+This Software depends on third-party open-source libraries and components
+(listed in requirements.txt and android/gradle/libs.versions.toml), which
+remain governed by their respective licenses.
+
+DISCLAIMER
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING
+FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE.

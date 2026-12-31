@@ -1,0 +1,106 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "tunnel_rooms",
+      "fieldPath": "expires_at_ts",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_rooms",
+      "fieldPath": "guest_pub",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_rooms",
+      "fieldPath": "short_code_lookup_id",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_messages",
+      "fieldPath": "expires_at_ts",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_messages",
+      "fieldPath": "ciphertext",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_messages",
+      "fieldPath": "iv",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_short_codes",
+      "fieldPath": "expires_at_ts",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_short_codes",
+      "fieldPath": "payload",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_short_codes",
+      "fieldPath": "iv",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_contact_codes",
+      "fieldPath": "expires_at_ts",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_contact_codes",
+      "fieldPath": "payload",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_contact_codes",
+      "fieldPath": "iv",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_mailboxes",
+      "fieldPath": "expires_at_ts",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_mailboxes",
+      "fieldPath": "fcm_token",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_mailboxes",
+      "fieldPath": "pending_rings_meta",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_rings",
+      "fieldPath": "expires_at_ts",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_rings",
+      "fieldPath": "ephem_pub",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_rings",
+      "fieldPath": "ciphertext",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "tunnel_rings",
+      "fieldPath": "iv",
+      "indexes": []
+    }
+  ]
+}
