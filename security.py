@@ -320,8 +320,15 @@ def _normalize_ip_for_rate_limit(addr: ipaddress._BaseAddress) -> str:
 def get_client_ip(headers: Any, client_address: Any) -> str:
     """Resolve client IP from X-Forwarded-For only when trusted hop count is satisfied."""
     hops = trust_proxy_hops()
-    xff_values = headers.get_all("X-Forwarded-For") if headers is not None else None
-    xff = ",".join(xff_values or []).strip()
+    xff = ""
+    if headers is not None:
+        get_all = getattr(headers, "get_all", None)
+        if callable(get_all):
+            xff_values = get_all("X-Forwarded-For")
+            xff = ",".join(str(v) for v in (xff_values or []) if v).strip()
+        else:
+            raw_xff = headers.get("X-Forwarded-For", "")
+            xff = raw_xff.strip() if isinstance(raw_xff, str) else ""
     if hops > 0 and xff:
         parts = [p.strip() for p in xff.split(",") if p.strip()]
         if len(parts) >= hops:
@@ -737,8 +744,20 @@ class RateLimiter:
                     for ip in stale:
                         del self._hits[ip]
                     if len(self._hits) >= self.max_entries:
-                        # Fail closed for unknown overflow keys instead of evicting penalized IPs.
-                        return False, max(1, self.window_seconds)
+                        # Avoid global fail-closed lockout under key churn (e.g. IPv6 rotation).
+                        # Prefer evicting the oldest non-rate-limited key so active bans stay
+                        # enforced; fall back to LRU eviction only when every tracked key is blocked.
+                        victim = None
+                        for ip, dq in self._hits.items():
+                            while dq and dq[0] <= cutoff:
+                                dq.popleft()
+                            if len(dq) < self.max_requests:
+                                victim = ip
+                                break
+                        if victim is not None:
+                            del self._hits[victim]
+                        else:
+                            self._hits.popitem(last=False)
                 q = deque()
                 self._hits[client_ip] = q
 

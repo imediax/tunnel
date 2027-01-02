@@ -516,7 +516,162 @@ function runUiHelperTests() {
     global.document = origDoc;
   }
 
-  console.log("  [ok] UI formatting, invalid timestamp safety, dual-clock expiry & vanishAtMs replay");
+  // Shared MAX_IMAGE_DIM and header-level JPEG/WebP decompression-bomb protection before createImageBitmap
+  assert.strictEqual(TunnelUi.MAX_IMAGE_DIM, TunnelCrypto.MAX_IMAGE_DIM);
+  assert.strictEqual(TunnelUi.MAX_IMAGE_DIM, 4096);
+
+  const makeJpegHeader = (w, h, marker = 0xc0) =>
+    new Uint8Array([
+      0xff, 0xd8, // SOI
+      0xff, 0xe0, 0x00, 0x04, 0x00, 0x00, // minimal APP0 segment (skipped)
+      0xff, marker, 0x00, 0x0b, 0x08, // SOF0/SOF2 len=11, precision=8
+      (h >> 8) & 0xff, h & 0xff,
+      (w >> 8) & 0xff, w & 0xff,
+      0x01, 0x01, 0x11, 0x00,
+    ]);
+
+  const makeWebpVp8 = (w, h) => {
+    const out = new Uint8Array(30);
+    out.set([0x52, 0x49, 0x46, 0x46, 22, 0, 0, 0, 0x57, 0x45, 0x42, 0x50], 0); // RIFF + WEBP
+    out.set([0x56, 0x50, 0x38, 0x20, 10, 0, 0, 0], 12); // VP8  chunk (10 bytes)
+    out.set([0x00, 0x00, 0x00, 0x9d, 0x01, 0x2a, w & 0xff, (w >> 8) & 0x3f, h & 0xff, (h >> 8) & 0x3f], 20);
+    return out;
+  };
+
+  const makeWebpVp8l = (w, h) => {
+    const out = new Uint8Array(26);
+    out.set([0x52, 0x49, 0x46, 0x46, 18, 0, 0, 0, 0x57, 0x45, 0x42, 0x50], 0);
+    out.set([0x56, 0x50, 0x38, 0x4c, 5, 0, 0, 0], 12); // VP8L chunk (5 bytes, padded to 6)
+    const bits = (((w - 1) & 0x3fff) | (((h - 1) & 0x3fff) << 14)) >>> 0;
+    out.set([0x2f, bits & 0xff, (bits >>> 8) & 0xff, (bits >>> 16) & 0xff, (bits >>> 24) & 0xff, 0], 20);
+    return out;
+  };
+
+  const makeWebpVp8x = (w, h) => {
+    const out = new Uint8Array(30);
+    out.set([0x52, 0x49, 0x46, 0x46, 22, 0, 0, 0, 0x57, 0x45, 0x42, 0x50], 0);
+    out.set([0x56, 0x50, 0x38, 0x58, 10, 0, 0, 0], 12); // VP8X chunk (10 bytes)
+    const wm1 = w - 1;
+    const hm1 = h - 1;
+    out.set(
+      [0, 0, 0, 0, wm1 & 0xff, (wm1 >> 8) & 0xff, (wm1 >> 16) & 0xff, hm1 & 0xff, (hm1 >> 8) & 0xff, (hm1 >> 16) & 0xff],
+      20
+    );
+    return out;
+  };
+
+  assert.deepStrictEqual(TunnelUi.validateImageHeaderDimensions(makeJpegHeader(1600, 1200, 0xc0), "image/jpeg"), {
+    width: 1600,
+    height: 1200,
+  });
+  assert.deepStrictEqual(TunnelUi.validateImageHeaderDimensions(makeJpegHeader(4096, 4096, 0xc2), "image/jpeg"), {
+    width: 4096,
+    height: 4096,
+  });
+  assert.deepStrictEqual(TunnelUi.validateImageHeaderDimensions(makeWebpVp8(1280, 720), "image/webp"), {
+    width: 1280,
+    height: 720,
+  });
+  assert.deepStrictEqual(TunnelUi.validateImageHeaderDimensions(makeWebpVp8l(2048, 1024), "image/webp"), {
+    width: 2048,
+    height: 1024,
+  });
+  assert.deepStrictEqual(TunnelUi.validateImageHeaderDimensions(makeWebpVp8x(4096, 2160), "image/webp"), {
+    width: 4096,
+    height: 2160,
+  });
+
+  // Malicious oversized / zero / truncated / mismatched headers must be rejected before decode
+  const maliciousCases = [
+    [makeJpegHeader(4097, 100), "image/jpeg", "JPEG width > MAX_IMAGE_DIM"],
+    [makeJpegHeader(100, 65535), "image/jpeg", "JPEG height 65535 bomb"],
+    [makeJpegHeader(0, 100), "image/jpeg", "JPEG zero width"],
+    [new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x04]), "image/jpeg", "truncated JPEG SOF"],
+    [makeWebpVp8(4097, 512), "image/webp", "WebP VP8 width > MAX_IMAGE_DIM"],
+    [makeWebpVp8l(5000, 5000), "image/webp", "WebP VP8L 5000x5000 bomb"],
+    [makeWebpVp8x(16000, 16000), "image/webp", "WebP VP8X 16000x16000 bomb"],
+    [makeWebpVp8(800, 600), "image/jpeg", "MIME mismatch WebP as JPEG"],
+    [makeJpegHeader(800, 600), "image/svg+xml", "disallowed SVG MIME"],
+  ];
+  for (const [bytes, mime, label] of maliciousCases) {
+    assert.strictEqual(TunnelUi.validateImageHeaderDimensions(bytes, mime), null, `Expected rejection for ${label}`);
+  }
+
+  // Verify appendMessageBubble / renderImageToCanvas NEVER calls createImageBitmap for malicious dimensions
+  const origDocForImg = global.document;
+  const origCreateImageBitmap = global.createImageBitmap;
+  let decodeCalls = 0;
+  const makeImgFakeEl = (tag) => ({
+    tagName: String(tag || "div").toUpperCase(),
+    className: "",
+    textContent: "",
+    dataset: {},
+    children: [],
+    width: 0,
+    height: 0,
+    isConnected: true,
+    scrollTop: 0,
+    scrollHeight: 100,
+    setAttribute() {},
+    addEventListener() {},
+    getContext() {
+      return { clearRect() {}, drawImage() {} };
+    },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    remove() {
+      this.isConnected = false;
+    },
+    querySelector() {
+      return null;
+    },
+  });
+  global.document = { createElement: makeImgFakeEl, hidden: false, hasFocus: () => true };
+  global.createImageBitmap = () => {
+    decodeCalls++;
+    return Promise.resolve({ width: 100, height: 100, close() {} });
+  };
+  try {
+    const messagesList = makeImgFakeEl("div");
+    const helper = TunnelUi.createViewHelper({ messagesList }, null);
+    helper.appendMessageBubble({
+      text: "bomb jpeg",
+      ts: Date.now(),
+      isMe: false,
+      seq: 1,
+      vanishSec: 0,
+      image: { bytes: makeJpegHeader(12000, 12000), mime: "image/jpeg", width: 100, height: 100 },
+    });
+    helper.appendMessageBubble({
+      text: "bomb webp",
+      ts: Date.now(),
+      isMe: false,
+      seq: 2,
+      vanishSec: 0,
+      image: { bytes: makeWebpVp8x(16384, 16384), mime: "image/webp", width: 100, height: 100 },
+    });
+    assert.strictEqual(decodeCalls, 0, "createImageBitmap must NOT be called for oversized image headers");
+    helper.appendMessageBubble({
+      text: "valid webp",
+      ts: Date.now(),
+      isMe: false,
+      seq: 3,
+      vanishSec: 0,
+      image: { bytes: makeWebpVp8(640, 480), mime: "image/webp", width: 640, height: 480 },
+    });
+    assert.strictEqual(decodeCalls, 1, "createImageBitmap should be called for valid image headers");
+  } finally {
+    global.document = origDocForImg;
+    if (origCreateImageBitmap === undefined) {
+      delete global.createImageBitmap;
+    } else {
+      global.createImageBitmap = origCreateImageBitmap;
+    }
+  }
+
+  console.log("  [ok] UI formatting, invalid timestamp safety, dual-clock expiry, vanishAtMs replay & header dimension guards");
 }
 
 function runStaticHygieneTests() {
@@ -589,6 +744,7 @@ function runStaticHygieneTests() {
   assert.ok(uiJs.includes("armPendingVanishTimers"), "ui.js must defer vanish timers until read");
   assert.ok(uiJs.includes("isPageHiddenOrUnfocused"), "ui.js must defer vanish timers when hidden or unfocused");
   assert.ok(uiJs.includes("bubbleCount"), "ui.js must track bubbleCount without scanning all bubbles");
+  assert.ok(uiJs.includes("validateImageHeaderDimensions"), "ui.js must validate JPEG/WebP dimensions before decode");
   assert.ok(uiJs.includes("remainingRoomMs"), "ui.js must guard OS sleep expiry via wall+monotonic clock");
   assert.ok(chatJs.includes('"pageshow"'), "chat.js must clear state on bfcache restore");
   assert.ok(chatJs.includes("status === 401 || status === 403"), "chat.js must wipe session on 401/403");

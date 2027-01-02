@@ -3,7 +3,7 @@ FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0
 WORKDIR /app
 
 COPY --chown=root:root requirements.txt /app/
-RUN pip install --no-cache-dir -r /app/requirements.txt
+RUN pip install --no-cache-dir --require-hashes -r /app/requirements.txt
 
 RUN groupadd -r appuser \
     && useradd -r -g appuser --no-create-home --shell /usr/sbin/nologin appuser \

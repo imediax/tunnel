@@ -10,8 +10,10 @@ Share a single-use invite link, QR code, or 10-character pairing code, establish
 - **Forward-secret dual ratchet (`tunnel-v1`):** Separate Host→Guest and Guest→Host HMAC-SHA256 ratchet chains + AES-256-GCM (128-bit tag, 12-byte IV, AAD) + bucketed length padding (`256B` up to `720KB`).
 - **6-word BIP-39 Safety Code:** Out-of-band MITM verification using 66 bits stretched through 5,200 iterated SHA-256 rounds over `HKDF(root, "tunnel-v1-sas")` bound to both ephemeral public keys.
 - **Zero-knowledge 10-character pairing codes (`tunnel-code-v2`):** Crockford-style 31-character alphabet (`XXXXX-XXXXX`, omitting `0/O/1/I/L`, ~8.2×10¹⁴ combinations). Both the opaque `lookup_id` and AES-256-GCM key derive via 600,000 PBKDF2-SHA256 rounds (`tv2c:` IV prefix, domain-separated from `tv2k:` contact add codes).
-- **Ack-and-Burn relay:** Ciphertexts are atomically deleted from storage as soon as the peer acknowledges delivery.
+- **Ack-and-Burn relay:** Ciphertexts are atomically deleted from storage as soon as the peer acknowledges delivery. SQLite runs `secure_delete=ON` plus immediate best-effort `PRAGMA wal_checkpoint(TRUNCATE)` on burn; Firestore enforces immediate logical expiry (`expires_at <= now`) with eventual background physical deletion via native TTL (`expires_at_ts`, typically 24–72 hours).
 - **RAM-only chat client:** Zero `localStorage`, `sessionStorage`, or `IndexedDB` writes in the web client. Reloading, closing, expiring, or tapping **Burn Room** wipes keys, messages, and photo canvases from memory.
+
+See [SECURITY.md](SECURITY.md) for proxy-hop configuration, Cloud Armor multi-instance rate limiting, Firestore TTL threat-model semantics, and dual-signing key-rotation procedures.
 
 ## v1.5.0 Inline Encrypted Photos & Hardening Highlights
 - **End-to-End Encrypted Photos Inside Chat (Android & Web):** Send photos up to **512 KiB** compressed (WebP/JPEG) with optional captions directly inside the existing forward-secret `tunnel-v1` ratchet (extended bucket padding up to `720 KB`, safely under Firestore's 1 MiB document cap; backward-compatible with v1.4.0 clients).
@@ -36,10 +38,10 @@ Share a single-use invite link, QR code, or 10-character pairing code, establish
 ## Local Development
 
 ```bash
-# Install pinned backend dependencies
-pip install -r requirements.txt
+# Install hash-pinned backend dependencies
+pip install --require-hashes -r requirements.txt
 
-# Run server locally (SQLite backend)
+# Run server locally (SQLite backend; /health for liveness, /readyz for storage readiness)
 python3 app.py --port 8080
 
 # Run backend tests
@@ -52,8 +54,8 @@ node test_web.js
 ## Cloud Run + Firestore Deployment
 - Live URL: `https://tunnel-me.web.app` (Firebase Hosting rewrite → Cloud Run `tunnel` in `europe-west1`; default `run.app` URL stays enabled because native Firebase Hosting `run` rewrites return `404` when `--no-default-url` is set).
 - Configure Firestore TTL on `expires_at_ts` for `tunnel_rooms`, `tunnel_messages`, `tunnel_short_codes`, `tunnel_mailboxes`, `tunnel_rings`, and `tunnel_contact_codes` (never pass `--force` to `firestore:indexes` on co-tenant databases).
-- Deploy backend with `cloudbuild.yaml` (`STORAGE_BACKEND=firestore`, `ENABLE_HSTS=1`).
-- **Self-hosted reverse proxy note:** If running behind nginx, Caddy, or another proxy, disable request/response buffering for API polling routes, preserve `X-Forwarded-Proto` accurately, and set `TRUST_PROXY_HOPS` to match the exact number of trusted proxy hops in front of Tunnel.
+- Deploy backend with `cloudbuild.yaml` (`STORAGE_BACKEND=firestore`, `ENABLE_HSTS=1`, immutable `@sha256:` digest deploy, `_TRUST_PROXY_HOPS=2` for Firebase Hosting → Cloud Run).
+- **Proxy hops & reverse proxy note:** Set `TRUST_PROXY_HOPS=2` for Firebase Hosting → Cloud Run, `1` for direct Cloud Run or a single reverse proxy (nginx/Caddy), and `0` for direct local runs. Disable request/response buffering for API polling routes and preserve `X-Forwarded-Proto` accurately (see [SECURITY.md](SECURITY.md)).
 
 ## Android App (`android/`)
 - Package ID: `com.imediax.tunnel` (`v1.5.0`, `versionCode = 7`; Jetpack Compose, Obsidian Glass / Alpine Porcelain adaptive Dark & Light themes, inline E2EE photos via zero-permission `PickVisualMedia`, dedicated Contacts tab, always-on `FLAG_SECURE`, optional Biometric/PIN App Lock, ZXing QR scanner, Android App Links for `/r/` and `/c/`, Gradle dependency locking, strictly RAM-only chat `ViewModel`).

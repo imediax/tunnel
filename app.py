@@ -75,7 +75,7 @@ from security import (
     verify_mailbox_rotate_pop,
 )
 
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.5.1"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 
@@ -190,8 +190,12 @@ class TunnelHandler(BaseHTTPRequestHandler):
     mailbox_limiter: Optional[RateLimiter] = None
     ring_limiter: Optional[RateLimiter] = None
     static_limiter: Optional[RateLimiter] = None
+    readyz_limiter: Optional[RateLimiter] = None
     _static_cache: Dict[str, Tuple[str, bytes, str]] = {}
     _static_cache_lock = threading.Lock()
+    _readyz_cache: Optional[Tuple[float, bool]] = None
+    _readyz_cache_lock = threading.Lock()
+    _readyz_cache_ttl: float = 2.0
 
     def version_string(self) -> str:
         return "Tunnel"
@@ -504,6 +508,25 @@ class TunnelHandler(BaseHTTPRequestHandler):
             return unquote(raw)
         return unquote(urlparse(self.path).path)
 
+    def _check_storage_ready(self) -> bool:
+        cls = type(self)
+        ttl = max(0.0, float(getattr(cls, "_readyz_cache_ttl", 0.0)))
+        now = time.monotonic()
+        if ttl > 0.0:
+            with cls._readyz_cache_lock:
+                cached = cls._readyz_cache
+                if cached is not None and (now - cached[0]) < ttl:
+                    return cached[1]
+        ready = False
+        try:
+            ready = bool(self.db.check_health())
+        except Exception:
+            ready = False
+        if ttl > 0.0:
+            with cls._readyz_cache_lock:
+                cls._readyz_cache = (time.monotonic(), ready)
+        return ready
+
     def _handle_get_or_head(self, head_only: bool = False) -> None:
         path = self._read_request_path()
 
@@ -511,11 +534,21 @@ class TunnelHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"status": "ok"}, head_only=head_only)
             return
 
+        if path == "/readyz":
+            if not self._check_rate_limit(self.readyz_limiter, head_only=head_only):
+                return
+            if self._check_storage_ready():
+                self._send_json(200, {"status": "ready"}, head_only=head_only)
+            else:
+                self._send_json(503, {"status": "not_ready"}, head_only=head_only)
+            return
+
         if _has_double_slash_on_guarded_route(path):
             self._send_json(400, {"error": "Invalid path."}, head_only=head_only)
             return
 
-        if not path.startswith("/api/rooms/") and not self._check_rate_limit(self.static_limiter, head_only=head_only):
+        is_room_meta = path.startswith("/api/rooms/") and path.endswith("/meta")
+        if not is_room_meta and not self._check_rate_limit(self.static_limiter, head_only=head_only):
             return
 
         if path == "/api/config":
@@ -1295,8 +1328,11 @@ def create_server(
     BoundHandler.mailbox_limiter = RateLimiter(max_requests=30, window_seconds=60)
     BoundHandler.ring_limiter = RateLimiter(max_requests=15, window_seconds=300)
     BoundHandler.static_limiter = RateLimiter(max_requests=240, window_seconds=60)
+    BoundHandler.readyz_limiter = RateLimiter(max_requests=60, window_seconds=60)
     BoundHandler._static_cache = {}
     BoundHandler._static_cache_lock = threading.Lock()
+    BoundHandler._readyz_cache = None
+    BoundHandler._readyz_cache_lock = threading.Lock()
     return BoundedThreadingHTTPServer((host, port), BoundHandler)
 
 

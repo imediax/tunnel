@@ -16,6 +16,7 @@ substitutions:
 
 steps:
   - name: 'gcr.io/cloud-builders/docker'
+    id: 'build'
     args:
       - 'build'
       - '-t'
@@ -23,34 +24,47 @@ steps:
       - '.'
 
   - name: 'gcr.io/cloud-builders/docker'
+    id: 'push'
     args:
       - 'push'
       - '${_REGION}-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/tunnel/tunnel:$COMMIT_SHA'
 
-  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
-    entrypoint: gcloud
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'resolve-digest'
+    entrypoint: 'sh'
     args:
-      - 'run'
-      - 'deploy'
-      - 'tunnel'
-      - '--image'
-      - '${_REGION}-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/tunnel/tunnel:$COMMIT_SHA'
-      - '--region'
-      - '${_REGION}'
-      - '--max-instances'
-      - '${_MAX_INSTANCES}'
-      - '--memory'
-      - '1Gi'
-      - '--set-env-vars'
-      - 'DB_PATH=/app/data/tunnel.db,STORAGE_BACKEND=${_STORAGE_BACKEND},FIRESTORE_PROJECT=$PROJECT_ID,FIRESTORE_ROOMS_COLLECTION=${_FIRESTORE_ROOMS_COLLECTION},FIRESTORE_MESSAGES_COLLECTION=${_FIRESTORE_MESSAGES_COLLECTION},FIRESTORE_SHORT_CODES_COLLECTION=${_FIRESTORE_SHORT_CODES_COLLECTION},FIRESTORE_CONTACT_CODES_COLLECTION=${_FIRESTORE_CONTACT_CODES_COLLECTION},FIRESTORE_MAILBOXES_COLLECTION=${_FIRESTORE_MAILBOXES_COLLECTION},FIRESTORE_RINGS_COLLECTION=${_FIRESTORE_RINGS_COLLECTION},FIRESTORE_DATABASE=${_FIRESTORE_DATABASE},TRUST_PROXY_HOPS=${_TRUST_PROXY_HOPS},ENABLE_HSTS=${_ENABLE_HSTS},FCM_ENABLED=${_FCM_ENABLED}'
-      - '--service-account'
-      - '${_SERVICE_ACCOUNT_NAME}@$PROJECT_ID.iam.gserviceaccount.com'
-      - '--concurrency'
-      - '20'
-      - '--timeout'
-      - '30'
-      - '--allow-unauthenticated'
-      - '--quiet'
+      - '-ceu'
+      - |
+        DIGEST="$$(docker inspect --format='{{index .RepoDigests 0}}' '${_REGION}-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/tunnel/tunnel:$COMMIT_SHA')"
+        case "$$DIGEST" in
+          *@sha256:*)
+            printf '%s\n' "$$DIGEST" > /workspace/image_digest.txt
+            echo "Deploying immutable digest: $$DIGEST"
+            ;;
+          *)
+            echo "ERROR: Failed to resolve immutable @sha256 digest (got: $$DIGEST)" >&2
+            exit 1
+            ;;
+        esac
+
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'deploy'
+    entrypoint: 'sh'
+    args:
+      - '-ceu'
+      - |
+        IMAGE_DIGEST="$$(cat /workspace/image_digest.txt)"
+        gcloud run deploy tunnel \
+          --image="$$IMAGE_DIGEST" \
+          --region="${_REGION}" \
+          --max-instances="${_MAX_INSTANCES}" \
+          --memory=1Gi \
+          --set-env-vars="DB_PATH=/app/data/tunnel.db,STORAGE_BACKEND=${_STORAGE_BACKEND},FIRESTORE_PROJECT=$PROJECT_ID,FIRESTORE_ROOMS_COLLECTION=${_FIRESTORE_ROOMS_COLLECTION},FIRESTORE_MESSAGES_COLLECTION=${_FIRESTORE_MESSAGES_COLLECTION},FIRESTORE_SHORT_CODES_COLLECTION=${_FIRESTORE_SHORT_CODES_COLLECTION},FIRESTORE_CONTACT_CODES_COLLECTION=${_FIRESTORE_CONTACT_CODES_COLLECTION},FIRESTORE_MAILBOXES_COLLECTION=${_FIRESTORE_MAILBOXES_COLLECTION},FIRESTORE_RINGS_COLLECTION=${_FIRESTORE_RINGS_COLLECTION},FIRESTORE_DATABASE=${_FIRESTORE_DATABASE},TRUST_PROXY_HOPS=${_TRUST_PROXY_HOPS},ENABLE_HSTS=${_ENABLE_HSTS},FCM_ENABLED=${_FCM_ENABLED}" \
+          --service-account="${_SERVICE_ACCOUNT_NAME}@$PROJECT_ID.iam.gserviceaccount.com" \
+          --concurrency=20 \
+          --timeout=30 \
+          --allow-unauthenticated \
+          --quiet
 
 images:
   - '${_REGION}-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/tunnel/tunnel:$COMMIT_SHA'

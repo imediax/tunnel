@@ -409,6 +409,8 @@ class RoomStore(Protocol):
 
     def purge_expired(self) -> int: ...
 
+    def check_health(self) -> bool: ...
+
     def close(self) -> None: ...
 
 
@@ -885,6 +887,7 @@ class SQLiteRoomDB:
                 if _is_expired(row["expires_at"], now):
                     self._delete_room_rows(cur, room_id)
                     conn.commit()
+                    self._best_effort_wal_checkpoint(conn, mode="TRUNCATE")
                     return "not_found"
                 if not _identify_role(row, auth_token):
                     conn.rollback()
@@ -892,6 +895,9 @@ class SQLiteRoomDB:
 
                 self._delete_room_rows(cur, room_id)
                 conn.commit()
+                # WAL frames can retain pre-delete ciphertext pages even with secure_delete=ON.
+                # Force a best-effort TRUNCATE checkpoint immediately after an explicit burn.
+                self._best_effort_wal_checkpoint(conn, mode="TRUNCATE")
                 return "ok"
             except Exception:
                 conn.rollback()
@@ -1426,6 +1432,14 @@ class SQLiteRoomDB:
             if total > 0:
                 self._best_effort_wal_checkpoint(conn, mode="TRUNCATE")
         return total
+
+    def check_health(self) -> bool:
+        try:
+            with self._get_conn() as conn:
+                conn.execute("SELECT 1").fetchone()
+            return True
+        except Exception:
+            return False
 
 
 class FirestoreRoomDB:
@@ -2783,6 +2797,16 @@ class FirestoreRoomDB:
     def purge_expired(self) -> int:
         # Firestore native TTL on `expires_at_ts` handles background expiration.
         return 0
+
+    def check_health(self) -> bool:
+        try:
+            with self._deadline_scope(seconds=3.0):
+                # Reading a deterministic non-existent sentinel doc verifies OAuth token
+                # acquisition, IAM permissions, and Firestore API reachability without writes.
+                self._get_doc_by_name(self._room_doc_name("readyz-probe-sentinel"))
+            return True
+        except Exception:
+            return False
 
 
 def create_room_store(db_path: str = "tunnel.db") -> RoomStore:

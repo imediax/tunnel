@@ -5,12 +5,137 @@
 (function (root) {
   "use strict";
 
+  const _cryptoMod =
+    (typeof globalThis !== "undefined" && globalThis.TunnelCrypto) ||
+    (root && root.TunnelCrypto) ||
+    (typeof require === "function" ? require("./crypto.js") : null);
+  const MAX_IMAGE_DIM = (_cryptoMod && _cryptoMod.MAX_IMAGE_DIM) || 4096;
+  const MAX_RAW_IMAGE_INPUT_BYTES = 25 * 1024 * 1024;
   const TARGET_QR_PX = 220;
   const MAX_RENDERED_BUBBLES = 500;
   const SYSTEM_BANNER_TEXT =
     "End-to-end encrypted & forward-secret. Messages exist only in RAM and burn off the server on delivery.";
   const DEFAULT_BURNED_TEXT =
     "All messages, ratchet keys, and server ciphertexts have been permanently destroyed.";
+
+  function parseJpegDimensions(bytes) {
+    if (!(bytes instanceof Uint8Array) || bytes.byteLength < 4) return null;
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+    let offset = 2;
+    while (offset < bytes.byteLength) {
+      if (bytes[offset] !== 0xff) return null;
+      while (offset < bytes.byteLength && bytes[offset] === 0xff) {
+        offset++;
+      }
+      if (offset >= bytes.byteLength) return null;
+      const marker = bytes[offset++];
+      if (marker === 0x00) return null;
+      if (marker === 0xd9 || marker === 0xda) return null;
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7) || marker === 0xd8) {
+        continue;
+      }
+      if (offset + 2 > bytes.byteLength) return null;
+      const segLen = (bytes[offset] << 8) | bytes[offset + 1];
+      if (segLen < 2 || offset + segLen > bytes.byteLength) return null;
+      const isSof =
+        marker >= 0xc0 &&
+        marker <= 0xcf &&
+        marker !== 0xc4 &&
+        marker !== 0xc8 &&
+        marker !== 0xcc;
+      if (isSof) {
+        if (segLen < 7) return null;
+        const height = (bytes[offset + 3] << 8) | bytes[offset + 4];
+        const width = (bytes[offset + 5] << 8) | bytes[offset + 6];
+        return { width, height };
+      }
+      offset += segLen;
+    }
+    return null;
+  }
+
+  function parseWebpDimensions(bytes) {
+    if (!(bytes instanceof Uint8Array) || bytes.byteLength < 16) return null;
+    if (
+      bytes[0] !== 0x52 || bytes[1] !== 0x49 || bytes[2] !== 0x46 || bytes[3] !== 0x46 ||
+      bytes[8] !== 0x57 || bytes[9] !== 0x45 || bytes[10] !== 0x42 || bytes[11] !== 0x50
+    ) {
+      return null;
+    }
+    let offset = 12;
+    while (offset + 8 <= bytes.byteLength) {
+      const c0 = bytes[offset];
+      const c1 = bytes[offset + 1];
+      const c2 = bytes[offset + 2];
+      const c3 = bytes[offset + 3];
+      const chunkSize =
+        (bytes[offset + 4] |
+          (bytes[offset + 5] << 8) |
+          (bytes[offset + 6] << 16) |
+          (bytes[offset + 7] << 24)) >>> 0;
+      const dataStart = offset + 8;
+      if (dataStart + chunkSize > bytes.byteLength) return null;
+
+      // VP8X (extended WebP): 24-bit (width - 1) and (height - 1) at +4..+9
+      if (c0 === 0x56 && c1 === 0x50 && c2 === 0x38 && c3 === 0x58) {
+        if (chunkSize < 10) return null;
+        const width =
+          1 + (bytes[dataStart + 4] | (bytes[dataStart + 5] << 8) | (bytes[dataStart + 6] << 16));
+        const height =
+          1 + (bytes[dataStart + 7] | (bytes[dataStart + 8] << 8) | (bytes[dataStart + 9] << 16));
+        return { width, height };
+      }
+      // VP8  (lossy WebP): keyframe sync 9D 01 2A at +3..+5, 14-bit LE width/height at +6..+9
+      if (c0 === 0x56 && c1 === 0x50 && c2 === 0x38 && c3 === 0x20) {
+        if (chunkSize < 10) return null;
+        if ((bytes[dataStart] & 1) !== 0) return null;
+        if (bytes[dataStart + 3] !== 0x9d || bytes[dataStart + 4] !== 0x01 || bytes[dataStart + 5] !== 0x2a) {
+          return null;
+        }
+        const width = (bytes[dataStart + 6] | (bytes[dataStart + 7] << 8)) & 0x3fff;
+        const height = (bytes[dataStart + 8] | (bytes[dataStart + 9] << 8)) & 0x3fff;
+        return { width, height };
+      }
+      // VP8L (lossless WebP): signature 0x2F at +0, 14-bit (width-1) and 14-bit (height-1)
+      if (c0 === 0x56 && c1 === 0x50 && c2 === 0x38 && c3 === 0x4c) {
+        if (chunkSize < 5 || bytes[dataStart] !== 0x2f) return null;
+        const bits =
+          (bytes[dataStart + 1] |
+            (bytes[dataStart + 2] << 8) |
+            (bytes[dataStart + 3] << 16) |
+            (bytes[dataStart + 4] << 24)) >>> 0;
+        const width = (bits & 0x3fff) + 1;
+        const height = ((bits >>> 14) & 0x3fff) + 1;
+        return { width, height };
+      }
+      const step = 8 + chunkSize + (chunkSize & 1);
+      if (step < 8) return null;
+      offset += step;
+    }
+    return null;
+  }
+
+  function parseImageHeaderDimensions(bytes, mime) {
+    if (mime === "image/jpeg") return parseJpegDimensions(bytes);
+    if (mime === "image/webp") return parseWebpDimensions(bytes);
+    return null;
+  }
+
+  function validateImageHeaderDimensions(bytes, mime, maxDim = MAX_IMAGE_DIM) {
+    const dims = parseImageHeaderDimensions(bytes, mime);
+    if (!dims) return null;
+    if (
+      !Number.isInteger(dims.width) ||
+      !Number.isInteger(dims.height) ||
+      dims.width < 1 ||
+      dims.height < 1 ||
+      dims.width > maxDim ||
+      dims.height > maxDim
+    ) {
+      return null;
+    }
+    return dims;
+  }
 
   function formatRemainingMs(remMs) {
     const rem = Math.max(0, Math.ceil(remMs / 1000));
@@ -209,20 +334,29 @@
 
     function renderImageToCanvas(canvas, image, maxW, maxH) {
       if (!canvas || !image || !(image.bytes instanceof Uint8Array) || !image.bytes.byteLength) {
-        return Promise.resolve();
+        return Promise.resolve(false);
+      }
+      const headerDims = validateImageHeaderDimensions(image.bytes, image.mime);
+      if (!headerDims) {
+        clearCanvas(canvas);
+        return Promise.resolve(false);
       }
       if (typeof createImageBitmap !== "function" || typeof Blob !== "function") {
-        return Promise.resolve();
+        return Promise.resolve(false);
       }
-      const blob = new Blob([image.bytes], { type: image.mime || "image/jpeg" });
+      const blob = new Blob([image.bytes], { type: image.mime });
       return createImageBitmap(blob)
         .then((bitmap) => {
           try {
             if (!canvas.isConnected && canvas !== els.photoDialogCanvas && canvas !== els.photoPreviewCanvas) {
-              return;
+              return false;
             }
-            const srcW = bitmap.width || image.width || 1;
-            const srcH = bitmap.height || image.height || 1;
+            const srcW = bitmap.width || headerDims.width;
+            const srcH = bitmap.height || headerDims.height;
+            if (srcW < 1 || srcH < 1 || srcW > MAX_IMAGE_DIM || srcH > MAX_IMAGE_DIM) {
+              clearCanvas(canvas);
+              return false;
+            }
             const scale = Math.min(1, maxW / srcW, maxH / srcH);
             const drawW = Math.max(1, Math.round(srcW * scale));
             const drawH = Math.max(1, Math.round(srcH * scale));
@@ -233,11 +367,15 @@
               ctx.clearRect(0, 0, drawW, drawH);
               ctx.drawImage(bitmap, 0, 0, drawW, drawH);
             }
+            return true;
           } finally {
             if (typeof bitmap.close === "function") bitmap.close();
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          clearCanvas(canvas);
+          return false;
+        });
     }
 
     function setPendingPhotoPreview(photo) {
@@ -543,6 +681,9 @@
     if (!file || typeof file.size !== "number" || file.size === 0) {
       throw new Error("Selected file is empty.");
     }
+    if (file.size > MAX_RAW_IMAGE_INPUT_BYTES) {
+      throw new Error("Selected image file exceeds the 25 MB source limit.");
+    }
     if (file.type && !file.type.startsWith("image/")) {
       throw new Error("Please choose an image file.");
     }
@@ -610,9 +751,12 @@
   }
 
   const TunnelUi = {
+    MAX_IMAGE_DIM,
     MAX_RENDERED_BUBBLES,
     SYSTEM_BANNER_TEXT,
     DEFAULT_BURNED_TEXT,
+    parseImageHeaderDimensions,
+    validateImageHeaderDimensions,
     formatRemainingMs,
     formatMessageTime,
     computeExpiryState,

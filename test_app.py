@@ -923,7 +923,7 @@ class TestSecurityAndHardening(unittest.TestCase):
             try:
                 st, cfg, _ = _http_json(base_url, "GET", "/api/config")
                 self.assertEqual(st, 200)
-                self.assertEqual(cfg["version"], "1.5.0")
+                self.assertEqual(cfg["version"], "1.5.1")
                 self.assertTrue(cfg["image_attachments"])
                 self.assertEqual(cfg["max_image_bytes"], 524_288)
                 self.assertEqual(cfg["max_message_ciphertext_chars"], 970_000)
@@ -1640,13 +1640,20 @@ class TestSecurityAndHardening(unittest.TestCase):
             else:
                 os.environ["ENABLE_HSTS"] = prev_hsts
 
-        # 5. Fail-closed RateLimiter refuses evicting active penalized entries
-        rl = security_module.RateLimiter(max_requests=1, window_seconds=60, max_entries=2)
-        self.assertTrue(rl.allow("k1")[0])
-        self.assertTrue(rl.allow("k2")[0])
-        allowed_k3, retry_after = rl.allow("k3")
-        self.assertFalse(allowed_k3)
-        self.assertGreater(retry_after, 0)
+        # 5. Bounded RateLimiter avoids global lockout under key churn while preserving active bans
+        rl = security_module.RateLimiter(max_requests=2, window_seconds=60, max_entries=2)
+        self.assertTrue(rl.allow("attacker")[0])
+        self.assertTrue(rl.allow("attacker")[0])
+        self.assertFalse(rl.allow("attacker")[0])  # attacker is now actively blocked
+        self.assertTrue(rl.allow("benign")[0])     # benign is not blocked (1/2)
+        # Overflow key evicts non-blocked "benign" while preserving active ban on "attacker"
+        self.assertTrue(rl.allow("fresh-client")[0])
+        self.assertFalse(rl.allow("attacker")[0])
+        # Even when every tracked key is blocked, a brand-new key is still admitted via LRU eviction (no global DoS)
+        self.assertTrue(rl.allow("fresh-client")[0])
+        self.assertFalse(rl.allow("fresh-client")[0])
+        self.assertTrue(rl.allow("legit-under-flood")[0])
+        self.assertLessEqual(len(rl._hits), 2)
 
         # 6. GcpMetadataTokenCache clamps <60s TTL and respects backoff
         cache = security_module.GcpMetadataTokenCache()
@@ -1736,12 +1743,16 @@ class TestSecurityAndHardening(unittest.TestCase):
                 ht = created["host_token"]
                 jt = created["join_token"]
 
-                # Exhaust static_limiter completely and verify GET /api/rooms/<id>/meta still returns clean single 200
+                # Exhaust static_limiter completely and verify:
+                # - GET /api/rooms/<id>/meta stays isolated and returns 200
+                # - Unknown GET /api/rooms/* paths CANNOT bypass static_limiter and return 429
                 srv.RequestHandlerClass.static_limiter = app_module.RateLimiter(max_requests=1, window_seconds=60)
                 st_cfg1, _, _ = _http_json(base_url, "GET", "/api/config")
                 self.assertEqual(st_cfg1, 200)
                 st_cfg2, _, _ = _http_json(base_url, "GET", "/api/config")
                 self.assertEqual(st_cfg2, 429)
+                st_bypass, _, _ = _http_json(base_url, "GET", "/api/rooms/unknown_route_probe")
+                self.assertEqual(st_bypass, 429)
                 st_meta, meta, _ = _http_json(
                     base_url,
                     "GET",
@@ -1808,6 +1819,190 @@ class TestSecurityAndHardening(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
                 db.close()
+
+    def test_spoofed_xff_proxy_hop_selection_and_rate_limiting(self):
+        class FakeHeaders:
+            def __init__(self, xff_list=None):
+                self._xff = list(xff_list or [])
+
+            def get_all(self, name):
+                if name.lower() == "x-forwarded-for":
+                    return list(self._xff)
+                return None
+
+        orig_env = os.environ.get("TRUST_PROXY_HOPS")
+        try:
+            # TRUST_PROXY_HOPS=2 (Firebase Hosting edge -> Cloud Run GFE):
+            # Attacker prepends arbitrary spoofed IPs; parts[-2] always selects real client IP.
+            os.environ["TRUST_PROXY_HOPS"] = "2"
+            self.assertEqual(
+                security_module.get_client_ip(
+                    FakeHeaders(["198.51.100.42, 34.120.0.10"]),
+                    ("10.0.0.1", 443),
+                ),
+                "198.51.100.42",
+            )
+            self.assertEqual(
+                security_module.get_client_ip(
+                    FakeHeaders(["203.0.113.99, 198.51.100.42, 34.120.0.10"]),
+                    ("10.0.0.1", 443),
+                ),
+                "198.51.100.42",
+            )
+            self.assertEqual(
+                security_module.get_client_ip(
+                    FakeHeaders(["203.0.113.1, 203.0.113.2", "198.51.100.42, 34.120.0.10"]),
+                    ("10.0.0.1", 443),
+                ),
+                "198.51.100.42",
+            )
+            self.assertEqual(
+                security_module.get_client_ip(
+                    FakeHeaders(["garbage-spoof, 198.51.100.42, 34.120.0.10"]),
+                    ("10.0.0.1", 443),
+                ),
+                "198.51.100.42",
+            )
+            # Malformed selected hop falls back safely to socket peer
+            self.assertEqual(
+                security_module.get_client_ip(
+                    FakeHeaders(["198.51.100.42, not-an-ip, 34.120.0.10"]),
+                    ("10.0.0.1", 443),
+                ),
+                "10.0.0.1",
+            )
+
+            # TRUST_PROXY_HOPS=1 (single nginx/Caddy or direct Cloud Run)
+            os.environ["TRUST_PROXY_HOPS"] = "1"
+            self.assertEqual(
+                security_module.get_client_ip(
+                    FakeHeaders(["203.0.113.99, 198.51.100.42"]),
+                    ("10.0.0.1", 443),
+                ),
+                "198.51.100.42",
+            )
+
+            # TRUST_PROXY_HOPS=0 (direct/no trusted proxy): ignores XFF completely
+            os.environ["TRUST_PROXY_HOPS"] = "0"
+            self.assertEqual(
+                security_module.get_client_ip(
+                    FakeHeaders(["203.0.113.99, 198.51.100.42"]),
+                    ("192.0.2.55", 443),
+                ),
+                "192.0.2.55",
+            )
+
+            # End-to-end HTTP rate-limit test: rotating spoofed XFF cannot bypass TRUST_PROXY_HOPS=2
+            os.environ["TRUST_PROXY_HOPS"] = "2"
+            with tempfile.TemporaryDirectory() as tmpdir:
+                db = SQLiteRoomDB(db_path=os.path.join(tmpdir, "xff.db"))
+                srv = app_module.create_server("127.0.0.1", 0, db)
+                srv.RequestHandlerClass.static_limiter = app_module.RateLimiter(max_requests=2, window_seconds=60)
+                base_url = f"http://127.0.0.1:{srv.server_address[1]}"
+                t = threading.Thread(target=srv.serve_forever, daemon=True)
+                t.start()
+                try:
+                    st1, _, _ = _http_json(
+                        base_url, "GET", "/api/config",
+                        headers={"X-Forwarded-For": "203.0.113.1, 198.51.100.42, 34.120.0.10"},
+                    )
+                    st2, _, _ = _http_json(
+                        base_url, "GET", "/api/config",
+                        headers={"X-Forwarded-For": "203.0.113.2, 198.51.100.42, 34.120.0.10"},
+                    )
+                    st3, _, _ = _http_json(
+                        base_url, "GET", "/api/config",
+                        headers={"X-Forwarded-For": "203.0.113.3, 198.51.100.42, 34.120.0.10"},
+                    )
+                    st_other, _, _ = _http_json(
+                        base_url, "GET", "/api/config",
+                        headers={"X-Forwarded-For": "203.0.113.3, 198.51.100.77, 34.120.0.10"},
+                    )
+                    self.assertEqual((st1, st2, st3, st_other), (200, 200, 429, 200))
+                finally:
+                    srv.shutdown()
+                    srv.server_close()
+                    db.close()
+        finally:
+            if orig_env is None:
+                os.environ.pop("TRUST_PROXY_HOPS", None)
+            else:
+                os.environ["TRUST_PROXY_HOPS"] = orig_env
+
+    def test_sqlite_burn_triggers_immediate_wal_truncate_checkpoint(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db = SQLiteRoomDB(db_path=os.path.join(tmpdir, "wal_trunc.db"))
+            try:
+                created = db.create_room("RoomWalTrunc12345", "d" * 64, ttl_seconds=600)
+                checkpoints = []
+                orig_cp = db._best_effort_wal_checkpoint
+
+                def spy_cp(conn, mode="TRUNCATE"):
+                    checkpoints.append(mode)
+                    return orig_cp(conn, mode=mode)
+
+                db._best_effort_wal_checkpoint = spy_cp
+                self.assertEqual(db.burn_room(created["room_id"], created["host_token"]), "ok")
+                self.assertIn("TRUNCATE", checkpoints)
+            finally:
+                db.close()
+
+    def test_readyz_storage_check_and_health_liveness_separation(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db = SQLiteRoomDB(db_path=os.path.join(tmpdir, "readyz.db"))
+            srv = app_module.create_server("127.0.0.1", 0, db)
+            srv.RequestHandlerClass._readyz_cache_ttl = 0.0
+            base_url = f"http://127.0.0.1:{srv.server_address[1]}"
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                st_h, body_h, _ = _http_json(base_url, "GET", "/health")
+                self.assertEqual(st_h, 200)
+                self.assertEqual(body_h, {"status": "ok"})
+
+                st_r, body_r, _ = _http_json(base_url, "GET", "/readyz")
+                self.assertEqual(st_r, 200)
+                self.assertEqual(body_r, {"status": "ready"})
+
+                # Degraded storage fails /readyz with 503 while /health liveness stays 200
+                orig_check = db.check_health
+                try:
+                    db.check_health = lambda: False
+                    st_r_fail, body_r_fail, _ = _http_json(base_url, "GET", "/readyz")
+                    self.assertEqual(st_r_fail, 503)
+                    self.assertEqual(body_r_fail, {"status": "not_ready"})
+
+                    st_h_still_ok, _, _ = _http_json(base_url, "GET", "/health")
+                    self.assertEqual(st_h_still_ok, 200)
+                finally:
+                    db.check_health = orig_check
+
+                # Caching avoids hammering storage on rapid /readyz bursts
+                calls = []
+                def counting_check():
+                    calls.append(1)
+                    return True
+
+                db.check_health = counting_check
+                srv.RequestHandlerClass._readyz_cache_ttl = 5.0
+                srv.RequestHandlerClass._readyz_cache = None
+                for _ in range(3):
+                    st_c, _, _ = _http_json(base_url, "GET", "/readyz")
+                    self.assertEqual(st_c, 200)
+                self.assertEqual(len(calls), 1)
+            finally:
+                srv.shutdown()
+                srv.server_close()
+                db.close()
+
+        # FirestoreRoomDB.check_health() treats 404 (not found) as reachable and errors as unhealthy
+        fs = FirestoreRoomDB(project_id="test-proj", emulator_host="127.0.0.1:8080")
+        fs._get_doc_by_name = lambda _name: None
+        self.assertTrue(fs.check_health())
+        def fail_fs(_name):
+            raise urllib_error.URLError("network down")
+        fs._get_doc_by_name = fail_fs
+        self.assertFalse(fs.check_health())
 
 
 if __name__ == "__main__":
