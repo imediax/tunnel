@@ -1096,8 +1096,9 @@ class TestSecurityAndHardening(unittest.TestCase):
         from fcm import FcmNotifier
 
         def make_identity():
-            sig_priv = ec.generate_private_key(ec.SECP256R1())
-            box_priv = ec.generate_private_key(ec.SECP256R1())
+            # tunnel-v1 mailbox PoP intentionally uses NIST P-256 (SECP256R1).
+            sig_priv = ec.generate_private_key(ec.SECP256R1())  # nosemgrep: python.cryptography.security.insufficient-ec-key-size.insufficient-ec-key-size
+            box_priv = ec.generate_private_key(ec.SECP256R1())  # nosemgrep: python.cryptography.security.insufficient-ec-key-size.insufficient-ec-key-size
             sig_raw = sig_priv.public_key().public_bytes(
                 serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
             )
